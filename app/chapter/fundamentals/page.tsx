@@ -95,7 +95,7 @@ const tutorial: Tutorial = {
         {
           element: '#mse-value', popover: {
             title: '学習の評価',
-            description: '誤差が0に近づくと学習が成功し、ここが緑に変わります。'
+            description: '誤差が0に近づくと学習が成功し、ここが緑色に変わります。'
           }
         },
       ],

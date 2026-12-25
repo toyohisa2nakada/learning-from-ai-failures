@@ -80,7 +80,7 @@ const tutorial: Tutorial = {
       guide: [
         { element: '.fnn', popover: { title: '機械学習の種類(モデル)', description: '機械学習のモデルは3種類用意してあり、今回はfnnを使用しました。' } },
         { element: '.model-insight-fnn', popover: { title: 'fnnの構造', description: 'このfnnは、2つの入力値を受け取り、1つの出力値を返すシンプルな構造をしています。' } },
-        { element: '.model-insight-fnn .bottom-table', popover: { title: '出力', description: '出力は1つの数値で、その値に最も近い単語が予測結果となります。' } },
+        { element: '.model-insight-fnn .bottom-table', popover: { title: '出力', description: '最も大きな値を持つ単語が1つだけ出力されます。' } },
         { element: '.arrow-svg', popover: { title: 'エッジ', description: '入力語と出力語の間の線がエッジです。オレンジは確率を上げる、水色は確率を下げることを表しています。' } },
         { element: () => ((document.querySelector('#quiz-container') as HTMLElement)?.offsetParent && document.querySelector('#quiz-container'))! || document.querySelector('#start-quiz')!, popover: { title: '次のクイズ', description: 'ここまでの内容で次のクイズが用意されています。' } },
       ],
@@ -89,7 +89,7 @@ const tutorial: Tutorial = {
           { question: "目的語（例えばカレー）が同じでも、主語が「私は」と「俺は」では、どう出力が変わりますか？", choices: ["出力は変わらない", "「私は」のときは予測が外れて失敗する", "「私は」のときは語尾が「です」、「俺は」のときは「だ」になる"], correctIndex: 2 },
           { question: "データセットと予測結果の入力欄に「彼は」という学習データに登場しない語を入力するとどうなりますか？", choices: ["目的語が適当に選ばれて出力される", "未知の語が含まれているというエラーになる（学習データに無い語は使用できない）"], correctIndex: 1 },
           { question: "データセットと予測結果の入力欄に「私はポケモン好きです」の3語を入力したとき、出力はどうなりますか？", choices: ["「好きです」が「好きだ」に変わる", "語数が多いというエラーになる（入力語は最大で2語までである）"], correctIndex: 1 },
-          { question: "テストケースの中で、fnnが失敗するはどのようなときですか？", choices: ["入力1に主語（私は、俺は）が入るとき", "入力1に目的語（カレー、大学）が入るとき"], correctIndex: 1 },
+          { question: "テストケースの中で、fnnが失敗するは主にどのようなときですか？", choices: ["入力1に主語（私は、俺は）が入るとき", "入力1に目的語（カレー、大学）が入るとき"], correctIndex: 1 },
           { question: "fnnが失敗するのはなぜでしょうか？", choices: ["学習データでは主語、目的語の順で並んでいて、テストデータではその語順が逆転しているから", "カレー、大学といった目的語は学習データに無いから"], correctIndex: 0 },
         ]
       },
