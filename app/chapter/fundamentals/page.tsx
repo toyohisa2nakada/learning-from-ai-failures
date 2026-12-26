@@ -295,7 +295,7 @@ export default function Home() {
   }
 
   // 重み
-  const weightInits = [{ wIn0: 1.0, b0: 0.0, wOut0: 1.0 }, { wIn1: 1.0, b1: 0.0, wOut1: -1.0 }];
+  const weightInits = [{ wIn0: 5.0, b0: 0.0, wOut0: 1.0 }, { wIn1: 5.0, b1: -1.0, wOut1: 1.0 }];
   const weights = useRef<{ [key: string]: number }>(Object.assign({}, ...weightInits));
   function onChangeWeightAll(w: Record<string, number>): void {
     Object.keys(w).forEach(e => {
