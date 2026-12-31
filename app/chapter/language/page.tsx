@@ -6,14 +6,16 @@ import ModelInsightPanel, { type ModelInsightPanelHandle } from '@/app/chapter/l
 import { useDoubleResizer } from '@/lib/hooks/useDoubleResizer';
 import StageControllerPanel, { type Tutorial } from "@/components/StageController";
 import EditorToggleButtons from '@/components/EditorToggleButtons';
+import { RETURN_ICON_HTML } from "@/components/ReturnIcon";
+
 
 const tutorial: Tutorial = {
   stages: [
     {
       description: "生成AIを作ってみましょう",
       guide: [
-        { element: '.training-data-row-0', popover: { title: '学習データ', description: '「私は」を入力として、「ポケモン」が出るように学習します。<br>&lt;P&gt;は、2つの入力語のうち使わない空の部分を表しています。' } },
-        { element: '.training-data-row-1', popover: { title: '学習データ', description: '「ポケモン」と出力されたあと、その出力を次の入力として使い、「好きです」と続くようにAIを学習させます。' } },
+        { element: '.training-data-row-0', popover: { title: '学習データ', description: '入力1は未使用の&lt;P&gt;、入力2は「私は」として、「ポケモン」を出力するように学習します。' } },
+        { element: '.training-data-row-1', popover: { title: '学習データ', description: '次は、入力1に「私は」、入力2に1つ前の答えの「ポケモン」を入れて、「好きです」を出力するように学習します。これで「私は ポケモン 好きです」という文章が作れるようになります。' } },
         {
           element: '#ai-learning-start', popover: {
             title: 'AIが学習を開始する',
@@ -36,7 +38,7 @@ const tutorial: Tutorial = {
         {
           element: '.prediction-input-container', popover: {
             title: '次の文字を予測する',
-            description: '学習が終了したらここに、「私は」と入力して横の矢印ボタンを押してください。',
+            description: `ここに「私は」と入力して ${RETURN_ICON_HTML} を押してください。`,
             onNextClick: (element, step, options) => {
               if (tutorial.checkElements?.['donePredict']()) {
                 options.driver.moveNext()
@@ -44,7 +46,7 @@ const tutorial: Tutorial = {
                 if (options.state.popover) {
                   const curText = options.state.popover.description.textContent;
                   options.state.popover.description.textContent = curText.includes("進めません") ?
-                    "「私は」を入力して矢印ボタンを押してください。" : "矢印ボタンを押さないと進めません。";
+                    `「私は」を入力して ${RETURN_ICON_HTML} を押してください。` : `${RETURN_ICON_HTML} を押さないと進めません。`;
                 }
               }
             }
@@ -54,7 +56,7 @@ const tutorial: Tutorial = {
         {
           element: '.prediction-container', popover: {
             title: '次の文字を予測する',
-            description: '「私は」の後に出力された文字を入力して再度矢印ボタンを押してみてください。"Ⓕ"の入力は不要です。'
+            description: `「私は」の後に出力された文字を入力して再度 ${RETURN_ICON_HTML} を押してみてください。"Ⓕ"の入力は不要です。`
           }
         },
         { element: '.prediction-results', popover: { title: '予測結果', description: 'さらに予測語が表示されて、文章が出来上がっていきます。' } },

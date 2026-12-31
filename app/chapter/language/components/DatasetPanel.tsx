@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, forwardRef, useImperativeHandle } from 'react';
+import { ReturnIcon } from "@/components/ReturnIcon";
 
 type PredictionResult = { modelName: string, result: string } | string;
 interface DatasetPanelProps {
@@ -280,10 +281,7 @@ const DatasetPanel = forwardRef<DatasetPanelHandle, DatasetPanelProps>(({ onData
                         onClick={handlePredict}
                         className="mx-1 p-1 text-slate-500 hover:text-slate-300 transition-colors"
                         title="次の文字を予測する">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                            <polyline points="9 10 4 15 9 20" />
-                            <path d="M20 4v7a4 4 0 0 1-4 4H4" />
-                        </svg>
+                        <ReturnIcon />
                     </button>
                 </div>
                 <span className="prediction-results">{typeof predictResults === "string" ? predictResults :
