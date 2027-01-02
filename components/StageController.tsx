@@ -7,7 +7,7 @@ quiz: stageごとに用意されるクイズである。quizに正解できな�
 guide: stageごとに用意される画面説明である。guideを見ながら画面を操作し、quizに回答することを想定している。
 tutorial: chapter全体のユーザへの指令文、stageごとのquiz, guideをまとめたもの。
 */
-import { useRef, forwardRef, useEffect, useState, useMemo } from 'react';
+import { useRef, forwardRef, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { usePathname } from 'next/navigation';
 import Swal from 'sweetalert2';
@@ -15,6 +15,7 @@ import { driver, type Config, type Popover } from "driver.js";
 import "driver.js/dist/driver.css";
 import Confetti from '@/components/Confetti';
 import UnreadBadge from "@/lib/UnreadBadge";
+import { CHAPTERS, CHAPTER_CLEARED_EVENT } from "@/constants/chapters";
 
 // 画面説明のための情報
 export type Guide = {
@@ -78,8 +79,8 @@ const StageControllerPanel = forwardRef<StageControllerHandle, StageControllerPr
     const stagePanelRef = useRef<HTMLSpanElement>(null);
     const stageButtonRef = useRef<HTMLButtonElement[]>([]);
     const quizProblemRefs = useRef<(HTMLDivElement | null)[]>([]);
-    const quizProblemFieldRef = useRef<HTMLFieldSetElement>(null);
-    const quizCheckButtonRef = useRef<HTMLButtonElement>(null);
+    const newStageNoticeRef = useRef<ReturnType<typeof driver> | null>(null);
+    const shouldNoticeNewStageRef = useRef(false);
     const [showConfetti, setShowConfetti] = useState(false);
     const [confettiKey, setConfettiKey] = useState(0);
 
@@ -103,9 +104,18 @@ const StageControllerPanel = forwardRef<StageControllerHandle, StageControllerPr
 
     const [currentStageIndex, setCurrentStageIndex] = useState<number>(getCurrentStageIndex());
     const [badgeState, setBadgeState] = useState<BadgeState[]>(getBadgeStatuses());
-    const savedQuizStatuses = useMemo(() => {
-        return getQuizStatuses(currentStageIndex);
-    }, [currentStageIndex]);
+    const [quizStatuses, setQuizStatuses] = useState<QuizStatus[]>(() => getQuizStatuses(currentStageIndex));
+    // 直前の回答チェックの結果。checkCountは、同じ結果が続いても表示を更新するために使用する。
+    const [checkResult, setCheckResult] = useState<{ correctCount: number, checkCount: number } | null>(null);
+    const isAllCorrect = quizStatuses.length > 0 && quizStatuses.every((s) => s.status === 'correct');
+    const isLastStage = currentStageIndex === tutorial.stages.length - 1;
+
+    function changeStage(stageIndex: number) {
+        setCurrentStageIndex(stageIndex);
+        setQuizStatuses(getQuizStatuses(stageIndex));
+        setCheckResult(null);
+        quizPanelRef?.current?.scrollTo({ top: 0 });
+    }
 
     function getStorageKey(type: 'badge' | 'stage' | 'quiz_statuses', stageIndex?: number) {
         return `tutorial_${type}_${pathname}${stageIndex !== undefined ? `_${stageIndex}` : ''}`;
@@ -164,7 +174,7 @@ const StageControllerPanel = forwardRef<StageControllerHandle, StageControllerPr
                     const btn = document.createElement("button");
                     btn.innerText = (i + 1).toString();
                     btn.onclick = () => {
-                        setCurrentStageIndex(i);
+                        changeStage(i);
                     };
                     stagePanelRef.current!.appendChild(btn);
                     return btn;
@@ -184,7 +194,27 @@ const StageControllerPanel = forwardRef<StageControllerHandle, StageControllerPr
         }
     }
 
+    // 次の課題に移動した直後に、説明が新しくなったことを知らせる
+    function noticeNewStage() {
+        const notice = driver();
+        newStageNoticeRef.current = notice;
+        notice.highlight({
+            element: '#start-guide',
+            popover: {
+                title: '新しい課題になりました',
+                description: 'まず説明を見てみましょう。',
+                showButtons: ['previous', 'next'],
+                prevBtnText: 'あとで',
+                nextBtnText: '説明を見る',
+                onPrevClick: () => notice.destroy(),
+                onNextClick: () => handleStartGuide(),
+            },
+        });
+    }
+
     function handleStartGuide() {
+        newStageNoticeRef.current?.destroy();
+        newStageNoticeRef.current = null;
         markAsBadgeState(currentStageIndex, 'guide');
         const driverObj = driver({
             steps: tutorial.stages[currentStageIndex].guide,
@@ -222,66 +252,77 @@ const StageControllerPanel = forwardRef<StageControllerHandle, StageControllerPr
         });
     }
 
-    function handleQuizAnswerChange(e: React.ChangeEvent<HTMLInputElement>) {
-        const problemIndex = parseInt(e.target.name, 10);
-        const checkedNodes = document.querySelectorAll<HTMLInputElement>(`input[name="${problemIndex}"]:checked`);
-        const selectedValues = Array.from(checkedNodes).map((node) => Number(node.value));
-        savedQuizStatuses[problemIndex].selectedAnswer = selectedValues;
-        savedQuizStatuses[problemIndex].status = 'submitted';
-        saveQuizStatuses(currentStageIndex, savedQuizStatuses);
+    function updateQuizStatuses(statuses: QuizStatus[]) {
+        setQuizStatuses(statuses);
+        saveQuizStatuses(currentStageIndex, statuses);
+    }
+
+    // 回答を変更した問題は未チェックに戻す（間違いの赤色も消える）
+    function handleQuizAnswerChange(problemIndex: number, choiceIndex: number, checked: boolean) {
+        updateQuizStatuses(quizStatuses.map((s, i) => {
+            if (i !== problemIndex) return s;
+            const isMultiple = Array.isArray(tutorial.stages[currentStageIndex].quiz.problems[i].correctIndex);
+            const others = isMultiple ? s.selectedAnswer.filter(e => e !== choiceIndex) : [];
+            const selectedAnswer = (checked ? [...others, choiceIndex] : others).sort((a, b) => a - b);
+            return { ...s, selectedAnswer, status: 'submitted' };
+        }));
     }
 
     function handleCheckQuiz() {
-        if (quizCheckButtonRef.current!.textContent === '次の課題へ') {
-            if (currentStageIndex === tutorial.stages.length - 1) {
-                Swal.fire({
-                    title: 'すべての課題をクリアしました。',
-                    text: '右上の「次へ」を押して、次の画面に進んでください。',
-                    icon: 'success',
-                    confirmButtonColor: '#3b82f6',
-                    confirmButtonText: 'OK'
-                });
-                return;
-            }
-            setCurrentStageIndex(currentStageIndex + 1);
+        const eq = (a: number[], b: number[]): boolean => a.length === b.length && a.every((e, i) => e === b[i]);
+        const newStatuses = tutorial.stages[currentStageIndex].quiz.problems.map(({ correctIndex }, i): QuizStatus => {
+            const s = quizStatuses[i];
+            return eq(s.selectedAnswer, Array.isArray(correctIndex) ? correctIndex : [correctIndex])
+                ? { ...s, status: 'correct' }
+                : { ...s, status: 'incorrect', incorrectCount: s.incorrectCount + 1 };
+        });
+        updateQuizStatuses(newStatuses);
+        const correctCount = newStatuses.filter(s => s.status === 'correct').length;
+        setCheckResult(prev => ({ correctCount, checkCount: (prev?.checkCount ?? 0) + 1 }));
+
+        if (correctCount === newStatuses.length) {
+            markAsBadgeState(currentStageIndex, 'quiz');
+            startConfetti();
             return;
         }
-        const eq = (a: number[], b: number[]): boolean => a.length === b.length && a.every((e, i) => e === b[i]);
-        const correctedAnswers = tutorial.stages[currentStageIndex].quiz.problems.map(({ correctIndex }) => Array.isArray(correctIndex) ? correctIndex : [correctIndex]);
-        const allCorrected = correctedAnswers.map((correctedAnswer, i) => {
-            const ret = eq(savedQuizStatuses[i].selectedAnswer ?? [], correctedAnswer);
-            if (ret) {
-                savedQuizStatuses[i].status = 'correct';
-                quizProblemRefs.current[i]?.classList.remove('bg-red-900');
-            } else {
-                savedQuizStatuses[i].status = 'incorrect';
-                savedQuizStatuses[i].incorrectCount += 1;
-                quizProblemRefs.current[i]?.classList.add('bg-red-900');
-            }
-            return ret;
+        // 続けて間違えた場合でもチェックしたことが伝わるように、間違えた問題を揺らす
+        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        newStatuses.forEach((s, i) => {
+            if (s.status !== 'incorrect') return;
+            quizProblemRefs.current[i]?.animate(
+                [0, -6, 6, -4, 4, 0].map(x => ({ transform: `translateX(${x}px)` })),
+                { duration: 400, easing: 'ease-in-out' }
+            );
         });
-        saveQuizStatuses(currentStageIndex, savedQuizStatuses);
-        if (allCorrected.every(e => e)) {
-            markAsBadgeState(currentStageIndex, 'quiz');
-            quizProblemFieldRef.current!.setAttribute('disabled', 'true');
-            quizCheckButtonRef.current!.textContent = '次の課題へ';
+    }
 
-            startConfetti();
-
-            const driverObj = driver({
-                steps: [
-                    { element: quizCheckButtonRef.current!, popover: { title: "次のクイズ", description: "ここを押すと次のクイズが表示されます" } },
-                    { element: "#start-guide", popover: { title: "説明の更新", description: "次の課題に移動すると、新しい説明が表示されます" } },
-                ],
-            });
-            setTimeout(() => { driverObj.drive(); }, 1000);
+    function handleNextStage() {
+        if (!isLastStage) {
+            shouldNoticeNewStageRef.current = true;
+            changeStage(currentStageIndex + 1);
+            return;
         }
+        const isLastChapter = pathname.split('/').pop() === CHAPTERS[CHAPTERS.length - 1].id;
+        Swal.fire({
+            title: 'すべての課題をクリアしました。',
+            text: isLastChapter ? 'これで、すべての章が終わりました。お疲れさまでした。' : '右上の「次へ」を押して、次の画面に進んでください。',
+            icon: 'success',
+            confirmButtonColor: '#3b82f6',
+            confirmButtonText: 'OK'
+        }).then(() => {
+            if (!isLastChapter) window.dispatchEvent(new Event(CHAPTER_CLEARED_EVENT));
+        });
     }
 
     useEffect(() => {
         saveStateToStorage(badgeState, currentStageIndex);
         drawStagePanel(currentStageIndex);
         syncBadgeState(currentStageIndex, badgeState);
+        if (shouldNoticeNewStageRef.current) {
+            shouldNoticeNewStageRef.current = false;
+            // 説明をすでに見ている課題では知らせない
+            if (!badgeState[currentStageIndex].guide) noticeNewStage();
+        }
     }, [currentStageIndex]);
 
     useEffect(() => {
@@ -329,32 +370,43 @@ const StageControllerPanel = forwardRef<StageControllerHandle, StageControllerPr
     );
     const portalContent = quizPanelRef?.current ? createPortal(
         <div className="flex flex-col relative">
-            <div className="sticky top-0 z-10 px-1">
+            {/* Chromeの翻訳機能はテキストノードを置き換えるため、文字が変わる要素はkeyで作り直して表示を更新する */}
+            <div className="sticky top-0 z-10 px-1 pb-1 bg-slate-900">
                 <button
-                    ref={quizCheckButtonRef}
-                    onClick={handleCheckQuiz}
-                    className="w-full px-3 py-2 text-sm font-semibold bg-slate-800 border border-slate-600 rounded hover:bg-slate-700 transition">
-                    {savedQuizStatuses.every((s) => s.status === 'correct') ? '次の課題へ' : '回答チェック'}
+                    onClick={isAllCorrect ? handleNextStage : handleCheckQuiz}
+                    className={`w-full px-3 py-2 text-sm font-semibold border rounded transition ${isAllCorrect
+                        ? 'bg-blue-600 border-blue-400 text-white hover:bg-blue-500'
+                        : 'bg-slate-800 border-slate-600 hover:bg-slate-700'}`}>
+                    {isAllCorrect
+                        ? (isLastStage ? <span key="finish">この章を終える</span> : <span key="next">次の課題へ</span>)
+                        : <span key="check">回答チェック</span>}
                 </button>
+                <div role="status" className="text-center text-sm font-semibold">
+                    {isAllCorrect
+                        ? <p key="all-correct" className="mt-1 text-green-400">全問正解！</p>
+                        : checkResult && <p key={checkResult.checkCount} className="mt-1 text-amber-300">
+                            {`${quizStatuses.length}問中${checkResult.correctCount}問正解。あと${quizStatuses.length - checkResult.correctCount}問です`}
+                        </p>}
+                </div>
             </div>
-            <fieldset ref={quizProblemFieldRef} disabled={savedQuizStatuses.every((s) => s.status === 'correct')} className="flex flex-col gap-2 p-1 mt-1">
+            <fieldset disabled={isAllCorrect} className="flex flex-col gap-2 p-1 mt-1">
                 {tutorial.stages[currentStageIndex].quiz.problems.map((problem, i) => {
-                    const savedAns = savedQuizStatuses[i].selectedAnswer;
+                    const savedAns = quizStatuses[i].selectedAnswer;
                     const correctIndex = problem.correctIndex;
                     const choiceType = Array.isArray(correctIndex) ? "checkbox" : "radio";
                     return (
-                        <div key={`${currentStageIndex}_${i}`} className="flex flex-col bg-slate-800 p-2 rounded border border-slate-700">
+                        <div key={`${currentStageIndex}_${i}`} ref={(e) => { quizProblemRefs.current[i] = e }} className="flex flex-col bg-slate-800 p-2 rounded border border-slate-700">
                             <p className="my-2 font-medium text-sky-300 text-sm leading-relaxed">{tutorial.stages[currentStageIndex].quiz.problems[i].question}</p>
-                            <div ref={(e) => { quizProblemRefs.current[i] = e }}
-                                className={`${savedQuizStatuses[i].status === 'incorrect' ? 'bg-red-900' : ''} flex flex-col gap-1.5 mt-1 mb-1`}>
+                            <div className={`${quizStatuses[i].status === 'incorrect' ? 'bg-red-900' : ''} flex flex-col gap-1.5 mt-1 mb-1`}>
                                 {tutorial.stages[currentStageIndex].quiz.problems[i].choices.map((c, ci) => (
                                     <label key={ci} className="flex items-start gap-2 cursor-pointer">
                                         <input name={i.toString()} value={ci.toString()}
                                             className={"mt-1"}
                                             type={choiceType}
-                                            defaultChecked={savedAns.includes(ci)}
-                                            onChange={handleQuizAnswerChange} />
-                                        <span className="text-sm text-slate-200">{c}</span>
+                                            checked={savedAns.includes(ci)}
+                                            onChange={(e) => handleQuizAnswerChange(i, ci, e.target.checked)} />
+                                        <span className={`text-sm ${!isAllCorrect ? 'text-slate-200'
+                                            : savedAns.includes(ci) ? 'text-green-400 font-semibold' : 'text-slate-400'}`}>{c}</span>
                                     </label>
                                 ))}
                             </div>

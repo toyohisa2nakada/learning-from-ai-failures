@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
-import { CHAPTERS } from "@/constants/chapters";
+import { CHAPTERS, CHAPTER_CLEARED_EVENT } from "@/constants/chapters";
 
 export default function Header() {
     const [isSectionListOpen, setIsSectionListOpen] = useState(false);
@@ -15,6 +15,17 @@ export default function Header() {
 
     const isFirst = currentIndex === 0;
     const isLast = currentIndex === CHAPTERS.length - 1;
+
+    // 章をクリアした直後だけ「次へ」を目立たせる。別の章に移動したら元に戻す。
+    const [isNextHighlighted, setIsNextHighlighted] = useState(false);
+    useEffect(() => {
+        const highlightNext = () => setIsNextHighlighted(true);
+        window.addEventListener(CHAPTER_CLEARED_EVENT, highlightNext);
+        return () => {
+            window.removeEventListener(CHAPTER_CLEARED_EVENT, highlightNext);
+            setIsNextHighlighted(false);
+        };
+    }, [pathname]);
 
     const handleSelect = (chapter: string) => {
         console.log(`${chapter} が選択されました`);
@@ -69,10 +80,12 @@ export default function Header() {
                 <Link href={isLast ? "#" : `${basePath}/${CHAPTERS[currentIndex + 1]?.id}`}
                     onClick={(e) => isLast && e.preventDefault()} // JSでクリックを完全防止
                     title={isLast ? "次のセクションはありません" : ""}
-                    className={`px-3 py-1 text-sm rounded-lg border border-slate-800 
+                    className={`px-3 py-1 text-sm rounded-lg border 
                         ${isLast
-                            ? "opacity-30 cursor-not-allowed"
-                            : "hover:bg-slate-800"
+                            ? "border-slate-800 opacity-30 cursor-not-allowed"
+                            : isNextHighlighted
+                                ? "border-blue-400 bg-blue-600 text-white font-semibold ring-4 ring-blue-400/50 animate-pulse motion-reduce:animate-none hover:bg-blue-500"
+                                : "border-slate-800 hover:bg-slate-800"
                         }`}
                 >次へ</Link>
             </div>
