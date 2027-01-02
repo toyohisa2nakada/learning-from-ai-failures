@@ -46,7 +46,7 @@ const EditorToggleButtons = forwardRef<EditorToggleButtonsHandle, EditorToggleBu
 
 
     return (
-        <div id="programming-mode-toggle" className="text-xs flex">
+        <div id="programming-mode-toggle" className="text-xs flex shrink-0 whitespace-nowrap">
             <button className={btnStatusManual} onClick={() => onChangeNeuralNetworkStructure('manual')}>構造</button>
             <div className={`${btnStatusProgramming} relative flex`}>
                 <button onClick={() => onChangeNeuralNetworkStructure('programming')}>プログラム</button>

@@ -131,7 +131,7 @@ export default function Home() {
   };
   const quizPanelRef = useRef<HTMLDivElement | null>(null);
   const { leftWidth, rightWidth, containerRef, handleLeftMouseDown, handleRightMouseDown } =
-    useDoubleResizer({ initialLeft: 40, initialRight: 25, minLeft: 20, minRight: 10, minCenter: 30 });
+    useDoubleResizer({ initialLeft: 40, initialRight: 25, minLeft: 20, minRight: 10, minCenter: 30, isRightVisible: isQuizVisible });
 
   const [mainScript, setMainScript] = useState<string | null>(null);
   const jsEditorRef = useRef<JsEditorHandle>(null);

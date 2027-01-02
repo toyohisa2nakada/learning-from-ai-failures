@@ -45,7 +45,7 @@ const tutorial: Tutorial = {
               } else {
                 if (options.state.popover) {
                   const curText = options.state.popover.description.textContent;
-                  options.state.popover.description.textContent = curText.includes("進めません") ?
+                  options.state.popover.description.innerHTML = curText.includes("進めません") ?
                     `「私は」を入力して ${RETURN_ICON_HTML} を押してください。` : `${RETURN_ICON_HTML} を押さないと進めません。`;
                 }
               }
@@ -69,7 +69,7 @@ const tutorial: Tutorial = {
       ],
       quiz: {
         title: "問題", problems: [
-          { question: "学習データにある「<P>」という記号は、何を表していますか？", choices: ["入力語のうち、使わない空の部分", "AIが予測に成功したことを示す「Pass」の略称", "プログラムの実行を一時停止（Pause）させるコマンド"], correctIndex: 0 },
+          { question: "学習データにある「<P>」という記号は、何を表していますか？", choices: ["2つある入力語のうち、使わないところ", "AIが予測に成功したことを示す「Pass」の略称", "プログラムの実行を一時停止（Pause）させるコマンド"], correctIndex: 0 },
           { question: "入力欄の一部が「<P>（使わない入力）」で埋められているのはなぜだと思いますか？", choices: ["一度に読み込むデータの枠が決まっており、空いたスペースを埋める必要があるため", "入力データが多すぎるとAIのメモリが不足し、計算が止まってしまうのを防ぐため", "将来的に新しい単語を追加したくなったときのために、予約席として空けておくため"], correctIndex: 0 },
           { question: "AIにおける「学習」とは、具体的にどのような工程を指しますか？", choices: ["構築されたルールを使って、新しい入力データに対する答えを計算する工程", "入力データと正解データのパターンを読み込み、ルールや知識を自ら構築する工程", "AIが計算ミスをしないように、人間がすべてのプログラムコードを手書きする工程"], correctIndex: 1 },
           { question: "AIにおける「予測」とは、具体的にどのような工程を指しますか？", choices: ["構築されたルールを使って、新しい入力データに対する答えを計算する工程", "入力データと正解データのパターンを読み込み、ルールや知識を自ら構築する工程", "AIが計算ミスをしないように、人間がすべてのプログラムコードを手書きする工程"], correctIndex: 0 },
@@ -83,7 +83,7 @@ const tutorial: Tutorial = {
         { element: '.fnn', popover: { title: '機械学習の種類(モデル)', description: '機械学習のモデルは3種類用意してあり、今回はfnnを使用しました。' } },
         { element: '.model-insight-fnn', popover: { title: 'fnnの構造', description: 'このfnnは、2つの入力値を受け取り、1つの出力値を返すシンプルな構造をしています。' } },
         { element: '.model-insight-fnn .bottom-table', popover: { title: '出力', description: '最も大きな値を持つ単語が1つだけ出力されます。' } },
-        { element: '.arrow-svg', popover: { title: 'エッジ', description: '入力語と出力語の間の線がエッジです。オレンジは確率を上げる、水色は確率を下げることを表しています。' } },
+        { element: '.arrow-svg', popover: { title: 'エッジ', description: '入力語と出力語の間の線がエッジです。オレンジの線は、つながった先の単語を選ばれやすくし、水色の線は選ばれにくくします。線が太いほど影響が大きくなります。' } },
         { element: () => ((document.querySelector('#quiz-container') as HTMLElement)?.offsetParent && document.querySelector('#quiz-container'))! || document.querySelector('#start-quiz')!, popover: { title: '次のクイズ', description: 'ここまでの内容で次のクイズが用意されています。' } },
       ],
       quiz: {
@@ -192,7 +192,7 @@ const tutorial: Tutorial = {
         {
           element: '.model-insight-llm', popover: {
             title: 'llmモデル',
-            description: 'llmはfnnやgapのようにすべての入力語をそのまま使って次の語を決めるのではなく、文全体の情報が反映された入力語の最後の単語の表現を使って次の言葉を予測します。最後の単語を変換する際に、どの入力語に注目するかを学ぶのがattentionという機構です。図ではオレンジの線は次の単語の確率を上げ、水色の線は下げる方向に働きます。'
+            description: 'llmはfnnやgapのようにすべての入力語をそのまま使って次の語を決めるのではなく、文全体の情報が反映された入力語の最後の単語の表現を使って次の言葉を予測します。最後の単語を変換する際に、どの入力語に注目するかを学ぶのがattentionという機構です。図の線が太いほど、その入力語に強く注目していることを表します。'
           }
         },
         {
@@ -207,7 +207,7 @@ const tutorial: Tutorial = {
         title: "問題", problems: [
           {
             question: "計算プロセスの図より、llmの特徴を示すものをすべて選択してください。", choices: [
-              "確率を下げる方に働く水色の線だけで構成される。",
+              "単語を選ばれにくくする水色の線だけで構成される。",
               "入力語を計算しやすいように順番を入れ替えている。",
               "fnnやgapと違い、最後の入力語を変換して、その変換後に最も近い語を出力する。",
             ], correctIndex: [2]
@@ -303,7 +303,7 @@ export default function Home() {
   };
   const quizPanelRef = useRef<HTMLDivElement | null>(null);
   const { leftWidth, rightWidth, containerRef, handleLeftMouseDown, handleRightMouseDown } =
-    useDoubleResizer({ initialLeft: 40, initialRight: 25, minLeft: 20, minRight: 10, minCenter: 30 });
+    useDoubleResizer({ initialLeft: 40, initialRight: 25, minLeft: 20, minRight: 10, minCenter: 30, isRightVisible: isQuizVisible });
 
   useEffect(() => {
     Promise.all(([MAIN_SCRIPT_NAME, ...IMPORT_SCRIPT_NAMES] as const).map(filename =>

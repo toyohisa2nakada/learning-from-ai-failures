@@ -369,7 +369,7 @@ export default function Home() {
   };
   const quizPanelRef = useRef<HTMLDivElement | null>(null);
   const { leftWidth, rightWidth, containerRef, handleLeftMouseDown, handleRightMouseDown } =
-    useDoubleResizer({ initialLeft: 40, initialRight: 25, minLeft: 20, minRight: 10, minCenter: 30 });
+    useDoubleResizer({ initialLeft: 40, initialRight: 25, minLeft: 20, minRight: 10, minCenter: 30, isRightVisible: isQuizVisible });
 
   // JsEditorに与えるコードの初期値
   const [mainScript, setMainScript] = useState<string | null>(null);
@@ -525,19 +525,19 @@ export default function Home() {
                 { borderColor: "border-red-300", textFocusColor: "ring-red-400", sliderColor: "accent-pink-400" },
                 { borderColor: "border-blue-300", textFocusColor: "ring-blue-400", sliderColor: "accent-sky-400" },
               ].map((e, i) => (
-                <div className={`${e.borderColor} mb-2 p-2 border-8 rounded-lg`} key={i}>
+                <div className={`${e.borderColor} @container mb-2 p-2 border-8 rounded-lg`} key={i}>
                   <div className="flex items-center justify-between mb-2">
                     <h3 className="text-base font-semibold">{`グラフ${i + 1}: `}<span className="text-gray-300">y =
                       w2 * tanh(w1 * x + b)</span></h3>
                     <button id={`weight${i}-init`}
-                      className="px-3 py-1 text-xs font-semibold bg-slate-800 border border-slate-600 rounded hover:bg-slate-700"
+                      className="shrink-0 whitespace-nowrap px-3 py-1 text-xs font-semibold bg-slate-800 border border-slate-600 rounded hover:bg-slate-700"
                       onClick={e => onWeightInit(e.currentTarget.id)}>リセット</button>
                   </div>
 
                   <div className="flex gap-3">
                     <div className="w-1/3 pr-1">
                       <label htmlFor={`wIn${i}-input`} className="text-xs font-medium block">
-                        <div className="flex items-center whitespace-nowrap">
+                        <div className="flex flex-col items-start @sm:flex-row @sm:items-center whitespace-nowrap">
                           <span className="flex-shrink">重み w1:</span>
                           <input type="number" id={`wIn${i}-input`} min="-10.0" max="10.0" step="0.001"
                             className={`${weight_input_css} focus:outline-none focus:ring-1 focus:${e.textFocusColor}`}
@@ -551,7 +551,7 @@ export default function Home() {
 
                     <div className="w-1/3 pr-1">
                       <label htmlFor={`b${i}-input`} className="text-xs font-medium block">
-                        <div className="flex items-center whitespace-nowrap">
+                        <div className="flex flex-col items-start @sm:flex-row @sm:items-center whitespace-nowrap">
                           <span className="flex-shrink">バイアス b:</span>
                           <input type="number" id={`b${i}-input`} min="-10.0" max="10.0" step="0.001"
                             className={`${weight_input_css} focus:outline-none focus:ring-1 focus:${e.textFocusColor}`}
@@ -565,7 +565,7 @@ export default function Home() {
 
                     <div className="w-1/3 pr-1">
                       <label htmlFor={`wOut${i}-input`} className="text-xs font-medium block">
-                        <div className="flex items-center whitespace-nowrap">
+                        <div className="flex flex-col items-start @sm:flex-row @sm:items-center whitespace-nowrap">
                           <span className="flex-shrink">重み w2:</span>
                           <input type="number" id={`wOut${i}-input`} min="-10.0" max="10.0" step="0.001"
                             className={`${weight_input_css} focus:outline-none focus:ring-1 focus:${e.textFocusColor}`}

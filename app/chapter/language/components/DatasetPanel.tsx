@@ -198,26 +198,21 @@ function generateHomonymDatasets() {
 }
 
 function getDatasetHeader(col: string[], i: number) {
-    if (i === col.length - 1) return "期待される出力";
+    if (i === col.length - 1) return <>期待される<br />出力</>; // 表の幅を抑えるために折り返す
     return `入力${i + 1}`;
 }
 
 const DatasetPanel = forwardRef<DatasetPanelHandle, DatasetPanelProps>(({ onDatasetChange, onPredict, modelIcons }, ref) => {
     const datasetRef = useRef<Dataset | null>(null);
-    const evaluationCellRef = useRef<HTMLTableCellElement[]>([]);
-    const evaluationResultsRef = useRef<{ [modelName: string]: HTMLDivElement }[]>([]);
     const predictionInputRef = useRef<HTMLInputElement | null>(null);
     const [selected, setSelected] = useState<DatasetType>("Favorite");
     const [predictResults, setPredictResults] = useState<PredictionResult>("");
+    // モデルごとのテストデータの予測結果。実行したモデルだけがキーとして入る。
+    const [evaluations, setEvaluations] = useState<{ [modelName: string]: EvaluationResult[] }>({});
+    const evaluatedModelNames = Object.keys(modelIcons).filter(modelName => evaluations[modelName]);
 
     function clearPredictions() {
-        if (datasetRef.current && evaluationCellRef.current && evaluationResultsRef.current) {
-            evaluationCellRef.current.forEach((el, i) => {
-                if (el) el.innerHTML = "";
-                evaluationResultsRef.current[i] = {};
-            });
-            evaluationCellRef.current.length = datasetRef.current.test_patterns.length;
-        }
+        setEvaluations({});
     }
     async function handlePredict() {
         if (predictionInputRef.current) {
@@ -237,17 +232,12 @@ const DatasetPanel = forwardRef<DatasetPanelHandle, DatasetPanelProps>(({ onData
 
     useImperativeHandle(ref, () => ({
         updatePredictions: (resultSet: { modelName: string, results: EvaluationResult[] }) => {
-            if (!evaluationCellRef.current || !evaluationResultsRef.current) return;
-            resultSet.results.forEach((result, i) => {
-                const cell = evaluationCellRef.current[i];
-                if (!cell) return;
-                const div = evaluationResultsRef.current[i][resultSet.modelName] ?? cell.appendChild(document.createElement("div"));
-                if (!div) return;
-
-                const textColor = result.correct_answer === result.predicted ? "#16a34a" : "#b91c1cbf";
-                div.innerHTML = `<small title="${resultSet.modelName}">${modelIcons[resultSet.modelName]}</small><span style="color: ${textColor}">${result.predicted}</span>`;
-                evaluationResultsRef.current[i][resultSet.modelName] = div;
-            });
+            // 学習中にデータセットが変更された場合、変更前のデータセットの結果は表示しない
+            const testPatterns = datasetRef.current?.test_patterns;
+            const isCurrentDataset = testPatterns?.length === resultSet.results.length &&
+                resultSet.results.every((result, i) => result.test_pattern.join() === testPatterns[i].slice(0, -1).join());
+            if (!isCurrentDataset) return;
+            setEvaluations(prev => ({ ...prev, [resultSet.modelName]: resultSet.results }));
         },
         clearPredictions
     }));
@@ -299,7 +289,56 @@ const DatasetPanel = forwardRef<DatasetPanelHandle, DatasetPanelProps>(({ onData
                     padding: 4px;
                 }
             `}</style>
-            <div className="flex flex-row text-xs gap-1">
+            {/* 予測結果の列が増えても幅に収まるように縦に並べる。行数の多い学習データは下に置く */}
+            <div className="flex flex-col text-xs gap-2">
+                <div>
+                    <div className="test-data-label">テストデータ</div>
+                    <table className="test-data inner-table">
+                        <thead>
+                            <tr>
+                                {datasetRef.current?.test_patterns[0].map((_, i) => (
+                                    <th key={i} rowSpan={2}>{getDatasetHeader(datasetRef.current?.test_patterns[0]!, i)}</th>
+                                ))}
+                                {evaluatedModelNames.length === 0 ? <th rowSpan={2}>予測結果</th> :
+                                    <th colSpan={evaluatedModelNames.length}>予測結果</th>}
+                            </tr>
+                            <tr>
+                                {evaluatedModelNames.map(modelName => (
+                                    <th key={modelName} className="whitespace-nowrap">{modelName} {modelIcons[modelName]}</th>
+                                ))}
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {datasetRef.current?.test_patterns.map((row, i) => (
+                                <tr key={i} className={`test-data-row-${i}`}>
+                                    {row.map((cell, j) => <td key={j}>{cell}</td>)}
+                                    {evaluatedModelNames.length === 0 && <td></td>}
+                                    {evaluatedModelNames.map(modelName => {
+                                        const { predicted, correct_answer } = evaluations[modelName][i];
+                                        return (
+                                            <td key={modelName} className="whitespace-nowrap"
+                                                style={{ color: predicted === correct_answer ? "#16a34a" : "#b91c1cbf", minWidth: "calc(4em + 10px)" }}>
+                                                {predicted}
+                                            </td>
+                                        );
+                                    })}
+                                </tr>
+                            ))}
+                        </tbody>
+                        {evaluatedModelNames.length > 0 && (
+                            <tfoot>
+                                <tr className="test-data-score font-bold">
+                                    <td colSpan={datasetRef.current?.test_patterns[0].length} className="text-right">正解数</td>
+                                    {evaluatedModelNames.map(modelName => (
+                                        <td key={modelName}>
+                                            {evaluations[modelName].filter(e => e.predicted === e.correct_answer).length}/{evaluations[modelName].length}
+                                        </td>
+                                    ))}
+                                </tr>
+                            </tfoot>
+                        )}
+                    </table>
+                </div>
                 <div>
                     <div className="training-data-label">学習データ</div>
                     <table className="training-data inner-table">
@@ -313,34 +352,6 @@ const DatasetPanel = forwardRef<DatasetPanelHandle, DatasetPanelProps>(({ onData
                         <tbody>
                             {datasetRef.current?.train_patterns.map((row, i) => (
                                 <tr key={i} className={`training-data-row-${i}`}>{row.map((cell, j) => <td key={j}>{cell}</td>)}</tr>
-                            ))}
-                        </tbody>
-                    </table>
-                </div>
-                <div>
-                    <div className="test-data-label">テストデータ</div>
-                    <table className="test-data inner-table">
-                        <thead>
-                            <tr>
-                                {datasetRef.current?.test_patterns[0].map((_, i) => (
-                                    <th key={i}>{getDatasetHeader(datasetRef.current?.test_patterns[0]!, i)}</th>
-                                ))}
-                                <th>予測結果</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {datasetRef.current?.test_patterns.map((row, i) => (
-                                <tr key={i} className={`test-data-row-${i}`}>
-                                    {row.map((cell, j) => <td key={j}>{cell}</td>)}
-                                    <td ref={el => {
-                                        if (el) {
-                                            evaluationCellRef.current[i] = el as HTMLTableCellElement;
-                                            if (!evaluationResultsRef.current[i]) {
-                                                evaluationResultsRef.current[i] = {};
-                                            }
-                                        }
-                                    }}></td>
-                                </tr>
                             ))}
                         </tbody>
                     </table>

@@ -188,6 +188,16 @@ const StageControllerPanel = forwardRef<StageControllerHandle, StageControllerPr
         markAsBadgeState(currentStageIndex, 'guide');
         const driverObj = driver({
             steps: tutorial.stages[currentStageIndex].guide,
+            onHighlightStarted: (element) => {
+                // driver.jsはパネル内のスクロールで隠れた要素を表示しないため、隠れている場合はパネルの中央に移動する
+                const panel = element?.parentElement?.closest('.overflow-y-auto');
+                if (!element || !panel) return;
+                const e = element.getBoundingClientRect();
+                const p = panel.getBoundingClientRect();
+                if (e.top < p.top || e.bottom > p.bottom) {
+                    panel.scrollTop += (e.top + e.bottom) / 2 - (p.top + p.bottom) / 2;
+                }
+            },
         });
         driverObj.drive();
     }
